@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мой Личный Локальный Чат</title>
+    <style>
+        body { font-family: sans-serif; max-width: 450px; margin: 50px auto; padding: 20px; background: #f0f2f5; }
+        .box { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        #chat-box { height: 320px; border: 1px solid #ddd; overflow-y: auto; padding: 10px; margin: 15px 0; background: #fafafa; border-radius: 6px; }
+        .msg { margin: 8px 0; padding: 8px 12px; border-radius: 6px; max-width: 80%; word-wrap: break-word; }
+        .my { background: #dcf8c6; margin-left: auto; text-align: right; }
+        .friend { background: #fff; border: 1px solid #ddd; }
+        .flex { display: flex; gap: 10px; }
+        input { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 4px; outline: none; }
+        button { padding: 10px 20px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        button:hover { background: #0056b3; }
+        .user-setup { display: flex; gap: 10px; margin-bottom: 10px; background: #e9ecef; padding: 10px; border-radius: 6px; }
+    </style>
+</head>
+<body>
+
+    <div class="box">
+        <h2>🔒 Мой Локальный Чат</h2>
+        
+        <div class="user-setup">
+            <input type="text" id="username" value="Пользователь" placeholder="Ваше имя">
+        </div>
+
+        <div id="chat-box"></div>
+
+        <div class="flex">
+            <input type="text" id="msg-input" placeholder="Напишите сообщение...">
+            <button onclick="send()">Отправить</button>
+        </div>
+    </div>
+
+    <script>
+        const chatBox = document.getElementById('chat-box');
+        const msgInput = document.getElementById('msg-input');
+        const usernameInput = document.getElementById('username');
+        
+        let totalMessagesCount = 0;
+
+        // Отправка сообщения на сервер
+        function send() {
+            const text = msgInput.value.trim();
+            const user = usernameInput.value.trim();
+            if (!text) return;
+
+            fetch('/send-message', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user: user, text: text })
+            });
+
+            msgInput.value = '';
+            msgInput.focus();
+        }
+
+        // Проверка новых сообщений каждые 2 секунды (Автообновление)
+        function checkMessages() {
+            fetch('/get-messages')
+                .then(res => res.json())
+                .then(messages => {
+                    // Если на сервере появилось что-то новое — перерисовываем чат
+                    if (messages.length !== totalMessagesCount) {
+                        chatBox.innerHTML = '';
+                        messages.forEach(m => {
+                            const d = document.createElement('div');
+                            // Если имя автора совпадает с нашим — красим в зеленый
+                            const isMy = m.user === usernameInput.value.trim();
+                            d.className = `msg ${isMy ? 'my' : 'friend'}`;
+                            d.innerText = `[${m.user}]: ${m.text}`;
+                            chatBox.appendChild(d);
+                        });
+                        chatBox.scrollTop = chatBox.scrollHeight;
+                        totalMessagesCount = messages.length;
+                    }
+                });
+        }
+
+        // Запускаем постоянный опрос сервера
+        setInterval(checkMessages, 1000);
+
+        // Отправка по кнопке Enter
+        msgInput.addEventListener("keypress", (e) => { if (e.key === "Enter") send(); });
+    </script>
+</body>
+</html>
